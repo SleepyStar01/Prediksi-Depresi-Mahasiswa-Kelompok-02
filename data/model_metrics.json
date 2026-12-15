@@ -1,0 +1,28 @@
+{
+  "sklearn_version": "1.9.1",
+  "n_total": 4464,
+  "n_train": 3571,
+  "n_test": 893,
+  "train_acc": 0.9997,
+  "test_acc": 0.9888,
+  "test_precision": 0.9873,
+  "test_recall": 0.9708,
+  "test_f1": 0.979,
+  "test_roc_auc": 0.9988,
+  "tn": 650,
+  "fp": 3,
+  "fn": 7,
+  "tp": 233,
+  "top_importance": {
+    "cat__Health_condition_Normal": 0.2574,
+    "cat__Health_condition_Good": 0.2209,
+    "cat__Health_condition_Critical": 0.2186,
+    "cat__Relationship_status_Single": 0.061,
+    "cat__Relationship_status_In a Relationship": 0.0438,
+    "num__CGPA": 0.0419,
+    "num__Cost_without_study": 0.0299,
+    "cat__friend_circle_Yes": 0.0244,
+    "num__Current_semester": 0.0225,
+    "cat__Marital_status_Unmarried": 0.0187
+  }
+}
