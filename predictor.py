@@ -15,7 +15,6 @@ RAW_SURVEY_COLUMNS: List[str] = [
     "friend_circle",
     "Health_condition",
     "Cost_without_study",
-    "Home_division",
 ]
 
 MODEL_FEATURE_COLUMNS: List[str] = RAW_SURVEY_COLUMNS + ["Social_Isolation_Risk"]
@@ -28,16 +27,6 @@ CATEGORY_OPTIONS: Dict[str, List[str]] = {
     "Living_style": ["Bachelor", "Family"],
     "friend_circle": ["Yes", "No"],
     "Health_condition": ["Good", "Normal", "Abnormal", "Critical"],
-    "Home_division": [
-        "Dhaka",
-        "Chittagong",
-        "Khulna",
-        "Rajshahi",
-        "Sylhet",
-        "Rangpur",
-        "Barisal",
-        "Mymensingh",
-    ],
 }
 
 TEST_SCENARIOS: List[Dict] = [
@@ -54,7 +43,6 @@ TEST_SCENARIOS: List[Dict] = [
         "friend_circle": "No",
         "Health_condition": "Abnormal",
         "Cost_without_study": 12000,
-        "Home_division": "Dhaka",
     },
     {
         "nama": "Skenario 2 — Kondisi Sehat & Dukungan Sosial Baik",
@@ -69,7 +57,6 @@ TEST_SCENARIOS: List[Dict] = [
         "friend_circle": "Yes",
         "Health_condition": "Good",
         "Cost_without_study": 8000,
-        "Home_division": "Dhaka",
     },
     {
         "nama": "Skenario 3 — Kesehatan Kritis & Mahasiswa Tingkat Akhir",
@@ -84,7 +71,6 @@ TEST_SCENARIOS: List[Dict] = [
         "friend_circle": "No",
         "Health_condition": "Critical",
         "Cost_without_study": 15000,
-        "Home_division": "Rangpur",
     },
     {
         "nama": "Skenario 4 — Kondisi Normal, Sudah Menikah, Ada Lingkaran Teman",
@@ -99,7 +85,6 @@ TEST_SCENARIOS: List[Dict] = [
         "friend_circle": "Yes",
         "Health_condition": "Normal",
         "Cost_without_study": 9000,
-        "Home_division": "Chittagong",
     },
     {
         "nama": "Skenario 5 — Mahasiswa Baru Kos Tanpa Teman, Kesehatan Normal",
@@ -114,7 +99,6 @@ TEST_SCENARIOS: List[Dict] = [
         "friend_circle": "No",
         "Health_condition": "Normal",
         "Cost_without_study": 11000,
-        "Home_division": "Sylhet",
     },
 ]
 
@@ -125,7 +109,7 @@ def compute_social_isolation(living_style: str, friend_circle: str) -> int:
 
 
 def prepare_input_dataframe(df_raw: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]]:
-    """Validasi kolom input dan lengkapi Social_Isolation_Risk bila belum tersedia."""
+    """Validasi 11 kolom wajib dan lengkapi Social_Isolation_Risk (kolom ekstra seperti Home_division diabaikan)."""
     missing = [col for col in RAW_SURVEY_COLUMNS if col not in df_raw.columns]
     if missing:
         return pd.DataFrame(), missing
@@ -151,7 +135,7 @@ def prepare_input_dataframe(df_raw: pd.DataFrame) -> Tuple[pd.DataFrame, List[st
 
 
 def classify_risk_band(prob_yes: float) -> Tuple[str, str]:
-    """Klasifikasikan tingkat risiko dan saran tindak lanjut singkat."""
+    """Klasifikasikan tingkat risiko dan saran tindak lanjut utama yang konsisten di individu & CSV."""
     if prob_yes >= 0.65:
         return (
             "Tinggi",
@@ -168,33 +152,30 @@ def classify_risk_band(prob_yes: float) -> Tuple[str, str]:
     )
 
 
-def build_specific_actions(row: pd.Series, prob_yes: float) -> List[str]:
-    """Susun daftar rekomendasi personal berdasar profil input mahasiswa."""
+def build_specific_actions(row: pd.Series) -> List[str]:
+    """Susun daftar perhatian spesifik berdasar faktor pemicu profil mahasiswa."""
     actions: List[str] = []
     if row["Health_condition"] in ("Critical", "Abnormal"):
         actions.append(
-            f"Kondisi kesehatan tercatat `{row['Health_condition']}` — sarankan pemeriksaan medis/klinik kampus sebagai prioritas bersama konseling."
+            f"Kondisi kesehatan tercatat {row['Health_condition']} — sarankan pemeriksaan medis/klinik kampus bersama konseling."
         )
     if int(row["Social_Isolation_Risk"]) == 1:
         actions.append(
-            "Terdeteksi risiko isolasi sosial (`Bachelor` tanpa lingkaran teman akrab) — rekomendasikan program pendampingan UKM / peer-mentoring."
+            "Terdeteksi risiko isolasi sosial (Bachelor tanpa lingkaran teman akrab) — tawarkan program pendampingan UKM / peer-mentoring."
         )
     if float(row["CGPA"]) < 3.00 or int(row["Current_semester"]) in (1, 2, 9, 10, 11, 12):
         actions.append(
-            "Berikan pendampingan adaptasi beban studi bersama Dosen Pembimbing Akademik (PA)."
+            "Pendampingan adaptasi beban studi bersama Dosen Pembimbing Akademik (PA)."
         )
     if row["Family_background"] == "Lower Middle class":
         actions.append(
-            "Informasikan opsi keringanan UKT, beasiswa, atau bantuan finansial kemahasiswaan jika diperlukan."
+            "Informasikan opsi keringanan UKT, beasiswa, atau bantuan finansial kemahasiswaan."
         )
-    if not actions:
-        _, default_msg = classify_risk_band(prob_yes)
-        actions.append(default_msg)
     return actions
 
 
 def predict_batch(model, df_input: pd.DataFrame) -> pd.DataFrame:
-    """Jalankan prediksi kelas dan probabilitas untuk satu atau banyak baris mahasiswa."""
+    """Jalankan prediksi kelas, probabilitas, saran utama, dan detail faktor profil secara konsisten."""
     df_model_ready, missing = prepare_input_dataframe(df_input)
     if missing:
         raise ValueError(f"Kolom wajib belum lengkap: {', '.join(missing)}")
@@ -210,4 +191,10 @@ def predict_batch(model, df_input: pd.DataFrame) -> pd.DataFrame:
     bands = [classify_risk_band(float(p)) for p in probs]
     result["Tingkat_Risiko"] = [b[0] for b in bands]
     result["Saran_Tindak_Lanjut"] = [b[1] for b in bands]
+
+    detail_list = []
+    for _, row in result.iterrows():
+        specific = build_specific_actions(row)
+        detail_list.append(" | ".join(specific) if specific else "Tidak ada pemicu khusus tambahan.")
+    result["Detail_Faktor_Profil"] = detail_list
     return result

@@ -65,7 +65,7 @@ def render_single_prediction_tab(model) -> None:
     """Halaman form input fitur individu dengan opsi skenario uji cepat."""
     st.subheader("Formulir Skrining Individu")
     st.write(
-        "Isi data profil mahasiswa di bawah ini (atau pilih salah satu skenario uji cepat untuk simulasi langsung)."
+        "Isi 11 data profil mahasiswa di bawah ini (atau pilih salah satu skenario uji cepat untuk simulasi langsung)."
     )
 
     scenario_names = ["Input Manual"] + [s["nama"] for s in TEST_SCENARIOS]
@@ -83,7 +83,6 @@ def render_single_prediction_tab(model) -> None:
         "friend_circle": "Yes",
         "Health_condition": "Normal",
         "Cost_without_study": 9500,
-        "Home_division": "Dhaka",
     }
     if selected_preset != "Input Manual":
         for sc in TEST_SCENARIOS:
@@ -159,7 +158,7 @@ def render_single_prediction_tab(model) -> None:
             )
 
         with col3:
-            st.markdown("**3. Kesehatan, Ekonomi & Wilayah**")
+            st.markdown("**3. Kondisi Kesehatan & Ekonomi**")
             health = st.selectbox(
                 "Kondisi Kesehatan Fisik (`Health_condition`)",
                 CATEGORY_OPTIONS["Health_condition"],
@@ -181,12 +180,6 @@ def render_single_prediction_tab(model) -> None:
                 step=500,
                 help="Pada dataset asli, satuan berupa Taka Bangladesh (median = 9.500 BDT).",
                 key=f"cost_{k_suffix}",
-            )
-            division = st.selectbox(
-                "Wilayah Asal (`Home_division`)",
-                CATEGORY_OPTIONS["Home_division"],
-                index=CATEGORY_OPTIONS["Home_division"].index(defaults["Home_division"]),
-                key=f"div_{k_suffix}",
             )
 
         submitted = st.form_submit_button("🔍 Prediksi Risiko Depresi", width="stretch", type="primary")
@@ -211,7 +204,6 @@ def render_single_prediction_tab(model) -> None:
                     "friend_circle": friend,
                     "Health_condition": health,
                     "Cost_without_study": cost,
-                    "Home_division": division,
                 }
             ]
         )
@@ -231,22 +223,23 @@ def render_single_prediction_tab(model) -> None:
 
         if res["Prediksi_Depresi"].startswith("Yes"):
             st.warning(
-                f"Mahasiswa terindikasi **Berisiko Depresi ({prob_pct:.2f}%)**. "
-                "Disarankan segera ditindaklanjuti melalui penjadwalan konseling awal."
+                f"Mahasiswa terindikasi **Berisiko Depresi ({prob_pct:.2f}%)** — {res['Saran_Tindak_Lanjut']}"
             )
         elif band == "Sedang":
             st.info(
-                f"Prediksi kelas **No (Belum Terindikasi Depresi)**, namun probabilitas berada di zona **Risiko Sedang ({prob_pct:.2f}%)**. "
-                "Tetap disarankan pendampingan ringan oleh Dosen PA / program peer-support."
+                f"Prediksi kelas **No (Belum Terindikasi Depresi)**, risiko **Sedang ({prob_pct:.2f}%)** — {res['Saran_Tindak_Lanjut']}"
             )
         else:
             st.success(
-                f"Mahasiswa diprediksi **Tidak Berisiko Depresi ({prob_pct:.2f}% risiko)**."
+                f"Mahasiswa diprediksi **Tidak Berisiko Depresi ({prob_pct:.2f}% risiko)** — {res['Saran_Tindak_Lanjut']}"
             )
 
-        st.markdown("**Saran Tindak Lanjut Berdasarkan Profil Mahasiswa:**")
-        for item in build_specific_actions(res, prob_dec):
-            st.markdown(f"- {item}")
+        st.markdown(f"**Saran Tindak Lanjut Utama:** {res['Saran_Tindak_Lanjut']}")
+        specific_items = build_specific_actions(res)
+        if specific_items:
+            st.markdown("**Detail Faktor Perhatian Berdasarkan Profil Input:**")
+            for item in specific_items:
+                st.markdown(f"- {item}")
 
 
 def render_batch_csv_tab(model) -> None:
@@ -265,8 +258,12 @@ def render_batch_csv_tab(model) -> None:
         mime="text/csv",
     )
 
-    with st.expander("Lihat daftar 12 kolom wajib pada file CSV"):
+    with st.expander("Lihat daftar 11 kolom wajib pada file CSV"):
         st.code(", ".join(RAW_SURVEY_COLUMNS))
+        st.caption(
+            "Catatan: Jika file CSV lama masih memiliki kolom `Home_division` atau `Depression`, "
+            "file tetap bisa diproses dan kolom tersebut tidak dipakai dalam perhitungan prediksi."
+        )
 
     uploaded = st.file_uploader("Pilih file CSV mahasiswa", type=["csv"])
     if uploaded is not None:
@@ -302,7 +299,11 @@ def render_insight_tab(df_eda: pd.DataFrame, metrics: dict) -> None:
     """Halaman Insight EDA (Minggu 12) dan Performa Model & Feature Importance (Minggu 14)."""
     st.subheader("Insight Data (EDA) & Performa Model Final")
 
-    st.markdown("### 1. Ringkasan Performa Model Random Forest Final (Data Uji = 893 Mahasiswa)")
+    st.markdown(f"### 1. Ringkasan Performa Model Random Forest Final ({metrics['n_features']} Fitur Inti, Data Uji = {metrics['n_test']} Mahasiswa)")
+    st.caption(
+        "Model deployment menggunakan 12 fitur inti relevan (melepas `Home_division` agar bebas bias wilayah Bangladesh), "
+        "yang justru meningkatkan seluruh metrik uji."
+    )
     k1, k2, k3, k4, k5 = st.columns(5)
     k1.metric("Accuracy", f"{metrics['test_acc']*100:.2f}%", "Target ≥ 83%")
     k2.metric("Recall (Utama)", f"{metrics['test_recall']*100:.2f}%", "Target ≥ 85%")
@@ -313,7 +314,7 @@ def render_insight_tab(df_eda: pd.DataFrame, metrics: dict) -> None:
     col_cm, col_fi = st.columns(2)
 
     with col_cm:
-        st.markdown("**Ringkasan Confusion Matrix (`893` Data Uji)**")
+        st.markdown(f"**Ringkasan Confusion Matrix (`{metrics['n_test']}` Data Uji)**")
         cm_df = pd.DataFrame(
             [
                 {"Kondisi": "True Negative (Sehat benar ditebak No)", "Jumlah": metrics["tn"]},
@@ -410,6 +411,7 @@ def render_scenarios_and_recommendations_tab(model) -> None:
         "Prediksi_Depresi",
         "Probabilitas_Risiko_%",
         "Tingkat_Risiko",
+        "Saran_Tindak_Lanjut",
     ]
     st.dataframe(df_scen_res[display_cols], width="stretch")
 

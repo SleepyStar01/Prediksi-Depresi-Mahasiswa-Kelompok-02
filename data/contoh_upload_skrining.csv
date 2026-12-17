@@ -1,6 +1,6 @@
-Gender,Age,Family_background,Relationship_status,Marital_status,Living_style,Current_semester,CGPA,friend_circle,Health_condition,Cost_without_study,Home_division
-Male,19,Lower Middle class,Single,Unmarried,Bachelor,1,2.65,No,Abnormal,12000,Dhaka
-Female,22,Rich class,In a Relationship,Unmarried,Family,6,3.8,Yes,Good,8000,Dhaka
-Male,24,Middle class,Single,Unmarried,Bachelor,9,2.5,No,Critical,15000,Rangpur
-Female,23,Middle class,In a Relationship,Married,Family,5,3.7,Yes,Normal,9000,Chittagong
-Male,18,Lower Middle class,Single,Unmarried,Bachelor,1,2.9,No,Normal,11000,Sylhet
+Gender,Age,Family_background,Relationship_status,Marital_status,Living_style,Current_semester,CGPA,friend_circle,Health_condition,Cost_without_study
+Male,19,Lower Middle class,Single,Unmarried,Bachelor,1,2.65,No,Abnormal,12000
+Female,22,Rich class,In a Relationship,Unmarried,Family,6,3.8,Yes,Good,8000
+Male,24,Middle class,Single,Unmarried,Bachelor,9,2.5,No,Critical,15000
+Female,23,Middle class,In a Relationship,Married,Family,5,3.7,Yes,Normal,9000
+Male,18,Lower Middle class,Single,Unmarried,Bachelor,1,2.9,No,Normal,11000
